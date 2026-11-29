@@ -173,6 +173,10 @@ async function handleCalendar(request, url, env) {
 
   var events = (data.body.items || [])
     .filter(function (event) { return event && event.status !== 'cancelled'; })
+    // Only events created through this site carry the auto-managed leaders
+    // line (see LEADER_MARKER); anything added directly in Google Calendar
+    // is not shown.
+    .filter(function (event) { return hasLeaderMarker(event); })
     .map(function (event) { return trimEvent(event, viewerEmail, includeAttendees, isOrganizer, calendarId, chart); });
 
   return json({
@@ -1310,6 +1314,20 @@ function trimEvent(event, viewerEmail, includeAttendees, isOrganizer, calendarId
    ----------------------------------------------------------------- */
 
 var LEADER_MARKER = '\n\nLeaders (auto-managed by the website, do not edit): ';
+
+// True only if the description ends in a well-formed marker line (the same
+// test splitDescription uses: marker present and the tail parses as JSON).
+function hasLeaderMarker(event) {
+  var raw = (event && event.description) || '';
+  var idx = raw.lastIndexOf(LEADER_MARKER);
+  if (idx === -1) return false;
+  try {
+    JSON.parse(raw.slice(idx + LEADER_MARKER.length).trim());
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
 
 function splitDescription(raw) {
   var idx = raw.lastIndexOf(LEADER_MARKER);
